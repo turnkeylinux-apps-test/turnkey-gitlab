@@ -149,8 +149,8 @@ test -f /usr/lib/confconsole/plugins.d/Lets_Encrypt/get_certificate.py
 : "${repository_key_fingerprint:?repository_key_fingerprint is missing from $source_file}"
 : "${repository_key_sha256:?repository_key_sha256 is missing from $source_file}"
 test "$(dpkg-query -W -f='${Version}' gitlab-ce)" = "$installed_version"
-test "$installed_version" = 19.6.2-ce.0
-test "$package_sha256" = b5a6e55f2258954695589356eb959d77fd7b19d7c62c8656f5d99af7e71a74b1
+test "$installed_version" = 19.7.0-ce.0
+test "$package_sha256" = 405e7ebc0427d1f1eb3c178503f81a20fd95a69bd0752273f5f340ae35911938
 test "$repository_key_sha256" = 003c0ca2fea61767f8c6de7a1c0f49fc88ea3c8db95e3cd1856b32ce9d876e0f
 test "$(gpg --show-keys --with-colons /usr/share/keyrings/gitlab-ce.gpg |
     awk -F: '$1 == "fpr" { print $10; exit }')" = \
