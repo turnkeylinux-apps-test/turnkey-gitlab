@@ -114,20 +114,36 @@ for generated in \
     fi
 done
 
+# Puma and Sidekiq need PostgreSQL available during graceful shutdown. Stop them
+# before clearing the secrets: while running they create the application
+# settings again, encrypted with keys that are not in the image any more
+while ! gitlab-ctl stop puma | grep -q 'ok: down'; do sleep 1; done
+while ! gitlab-ctl stop sidekiq | grep -q 'ok: down'; do sleep 1; done
+
 # clear secrets (they will be regenerated automatically)
 gitlab-ctl start postgresql
 echo -e 'ApplicationSetting.first.delete\n' | gitlab-rails console -e production
-cat <<EOF | gitlab-psql
+# DELETE and not TRUNCATE: newer tables may reference these ones. Stop at the
+# first error, or the secrets would silently stay in the image
+cat <<EOF | gitlab-psql -v ON_ERROR_STOP=1
 UPDATE projects SET runners_token = null, runners_token_encrypted = null;
 UPDATE namespaces SET runners_token = null, runners_token_encrypted = null;
 UPDATE application_settings SET runners_registration_token_encrypted = null;
 UPDATE application_settings SET encrypted_ci_jwt_signing_key = null;
 UPDATE ci_runners SET token_encrypted = null;
-TRUNCATE integrations, chat_names, issue_tracker_data, jira_tracker_data, slack_integrations, web_hooks, zentao_tracker_data, dingtalk_tracker_data, slack_integrations_scopes;
+DELETE FROM slack_integrations_scopes;
+DELETE FROM dingtalk_tracker_data;
+DELETE FROM zentao_tracker_data;
+DELETE FROM web_hooks;
+DELETE FROM slack_integrations;
+DELETE FROM jira_tracker_data;
+DELETE FROM issue_tracker_data;
+DELETE FROM chat_names;
+DELETE FROM integrations;
 EOF
 
-# Puma needs PostgreSQL available during graceful shutdown
-while ! gitlab-ctl stop puma | grep -q 'ok: down'; do sleep 1; done
+test "$(gitlab-psql -At -c 'SELECT count(*) FROM application_settings')" = 0
+
 # fix occasional postgres stop timeout
 while ! gitlab-ctl stop postgresql | grep -q 'ok: down'; do sleep 1; done
 gitlab-ctl stop
